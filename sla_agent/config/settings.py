@@ -21,8 +21,7 @@ class Settings(BaseSettings):
         extra='allow'
     )
     
-    # GitHub Configuration
-    GITHUB_TOKEN: Optional[str] = Field(default="not-required-using-mcp", description="GitHub personal access token (not required with MCP)")
+    # GitHub Configuration (uses GitHub CLI authentication)
     GITHUB_REPO: str = Field(default="Azure/azure-sdk-for-java", description="Target GitHub repository")
     GITHUB_ORG: str = Field(default="Azure", description="GitHub organization")
     
@@ -92,7 +91,8 @@ class Settings(BaseSettings):
     
     def validate_required_settings(self) -> None:
         """Validate that all required settings are present."""
-        required_fields = ["GITHUB_TOKEN"]  # Email sending removed - only GitHub token needed
+        # No longer require GITHUB_TOKEN since we use GitHub CLI auth
+        required_fields = ["GITHUB_REPO", "GITHUB_ORG"]
         missing_fields = []
         
         for field in required_fields:

@@ -1,5 +1,10 @@
 {
-  "example-github-username": "example.email@microsoft.com",
-  "another-team-member": "another.email@microsoft.com",
-  "team-lead": "team.lead@microsoft.com"
+  "github-username1": {
+    "email": "team.member1@microsoft.com",
+    "full_name": "Team Member One"
+  },
+  "github-username2": {
+    "email": "team.member2@microsoft.com",
+    "full_name": "Team Member Two"
+  }
 }

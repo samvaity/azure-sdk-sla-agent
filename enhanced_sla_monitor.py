@@ -254,18 +254,29 @@ class EnhancedSLAMonitor:
             print(f"❌ Error generating email report: {str(e)}")
 
 
+def check_github_auth():
+    """Check if GitHub CLI authentication is available."""
+    try:
+        import subprocess
+        result = subprocess.run(['gh', 'auth', 'status'], capture_output=True, text=True, timeout=10)
+        return result.returncode == 0
+    except:
+        return False
+
+
 async def main():
     """Main entry point for enhanced SLA monitoring."""
     print("=" * 80)
-    print("� ISSUES IN PLAY - AZURE SDK SLA MONITOR")
+    print("🎯 ISSUES IN PLAY - AZURE SDK SLA MONITOR")
     print("📋 Focus on issues that still have a chance to meet SLA")
     print(f"🗓️  {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 80)
     
-    # Check for GitHub token
-    if not os.getenv('GITHUB_TOKEN'):
-        print("❌ Error: GITHUB_TOKEN environment variable not set")
-        print("Please set your GitHub token: export GITHUB_TOKEN=your_token_here")
+    # Check for GitHub CLI authentication
+    if not check_github_auth():
+        print("❌ Error: GitHub CLI authentication not found")
+        print("Please authenticate with: gh auth login")
+        print("Then verify with: gh auth status")
         sys.exit(1)
     
     try:

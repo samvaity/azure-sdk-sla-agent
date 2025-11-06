@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional, AsyncGenerator
 import logging
 import json
+import subprocess
 
 try:
     import requests
@@ -33,8 +34,22 @@ class GitHubClient:
         self.repo_name = settings.github_repo_full_name
         self.owner, self.repo = self.repo_name.split('/')
         
-        # Check for GitHub token in environment or settings
-        self.github_token = os.getenv('GITHUB_TOKEN') or getattr(settings, 'GITHUB_TOKEN', None)
+        # Try to get token from gh auth first, then fallback to environment/settings
+        gh_token = self._get_gh_auth_token()
+        env_token = os.getenv('GITHUB_TOKEN')
+        settings_token = getattr(settings, 'GITHUB_TOKEN', None)
+        
+        if gh_token:
+            self.github_token = gh_token
+            logger.info("Using GitHub CLI authentication")
+        elif env_token and env_token != 'your_github_token_here' and not env_token.startswith('github_pat_'):
+            self.github_token = env_token
+            logger.info("Using GITHUB_TOKEN environment variable")
+        elif settings_token and settings_token != 'your_github_token_here':
+            self.github_token = settings_token
+            logger.info("Using settings GitHub token")
+        else:
+            self.github_token = None
         
         if self.github_token and self.github_token != 'your_github_token_here':
             self.use_direct_api = True
@@ -51,6 +66,22 @@ class GitHubClient:
                 logger.warning("No GITHUB_TOKEN found. Limited to MCP or demo mode.")
         
         logger.info(f"GitHub client initialized for {self.repo_name}")
+    
+    def _get_gh_auth_token(self) -> Optional[str]:
+        """Get authentication token from GitHub CLI if available."""
+        try:
+            import subprocess
+            result = subprocess.run(['gh', 'auth', 'token'], capture_output=True, text=True, timeout=10)
+            if result.returncode == 0:
+                token = result.stdout.strip()
+                logger.info("Using GitHub CLI authentication token")
+                return token
+            else:
+                logger.debug(f"GitHub CLI auth not available: {result.stderr}")
+                return None
+        except Exception as e:
+            logger.debug(f"Could not get GitHub CLI token: {e}")
+            return None
     
     async def get_issues_since(self, since: datetime, state: str = "all") -> List[Dict[str, Any]]:
         """
@@ -254,13 +285,14 @@ class GitHubClient:
         logger.warning("Rate limit status not available with MCP integration")
         return {"message": "Rate limit status not available with MCP"}
     
-    async def search_issues(self, query: str, sort: str = "updated") -> List[Dict[str, Any]]:
+    async def search_issues(self, query: str, sort: str = "updated", per_page: int = 100) -> List[Dict[str, Any]]:
         """
         Search for issues using GitHub's search API via MCP.
         
         Args:
             query: GitHub search query string
             sort: Sort order ("updated", "created", "comments")
+            per_page: Number of results per page (default 100)
             
         Returns:
             List of matching issues
@@ -274,11 +306,28 @@ class GitHubClient:
                 
             logger.info(f"Searching issues with query: {full_query}")
             
-            # Use get_issues_since which already implements MCP search
-            # For now, return all open issues and let caller filter
-            issues = []
-            async for issue in self.get_issues_since(None):
-                issues.append(issue)
+            # For search, we'll use a direct API approach instead of get_issues_since
+            # to properly handle the complex query with labels and filters
+            url = f"https://api.github.com/search/issues"
+            params = {
+                'q': full_query,
+                'per_page': per_page,
+                'sort': 'created',
+                'order': 'desc'
+            }
+            
+            headers = {
+                'Authorization': f'token {self.github_token}',
+                'Accept': 'application/vnd.github.v3+json'
+            }
+            
+            response = requests.get(url, params=params, headers=headers)
+            if response.status_code == 200:
+                data = response.json()
+                issues = data.get('items', [])
+            else:
+                logger.error(f"GitHub API error: {response.status_code} - {response.text}")
+                issues = []
             
             logger.info(f"Found {len(issues)} matching issues")
             return issues

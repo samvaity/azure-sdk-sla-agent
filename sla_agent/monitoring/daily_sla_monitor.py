@@ -11,15 +11,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass
 
-try:
-    # Try MCP functions if available (VS Code environment)
-    from ..core.github_client_mcp import GitHubClientMCP
-    MCP_AVAILABLE = True
-except ImportError:
-    # Fallback to regular GitHub client
-    from ..core.github_client import GitHubClient
-    MCP_AVAILABLE = False
-
+from ..core.github_client import GitHubClient
 from ..core.sla_calculator import SLACalculator, IssueDeadline
 from ..core.business_days import BusinessDaysCalculator
 from ..core.issue_classifier import IssueClassifier, IssueType
@@ -60,13 +52,9 @@ class DailySLAMonitor:
         self.eml_generator = EMLReportGenerator(settings)
         self.alias_mapper = AliasMapper("github_alias_mapping.json")
         
-        # Initialize GitHub client based on availability
-        if MCP_AVAILABLE:
-            logger.info("Using MCP GitHub client for real-time data")
-            self.github_client = GitHubClientMCP(settings)
-        else:
-            logger.info("Using standard GitHub client")
-            self.github_client = GitHubClient(settings)
+        # Initialize GitHub client
+        logger.info("Using standard GitHub client")
+        self.github_client = GitHubClient(settings)
         
         # SLA thresholds (in business days)
         self.fqr_deadline = 3  # First Quality Response - 3 business days
@@ -121,30 +109,19 @@ class DailySLAMonitor:
         all_issues = []
         
         try:
-            if MCP_AVAILABLE:
-                # Use MCP to get real-time data - fetch all customer-reported issues
-                # then apply SDK-specific filtering afterward
-                
-                # Get open customer-reported issues
-                open_issues = await self.github_client.search_issues(
-                    query="is:open label:customer-reported",
-                    repository=self.settings.GITHUB_REPOSITORY,
-                    per_page=100
-                )
-                all_issues.extend(open_issues)
-                
-                # Get recently closed issues (for resolution tracking)
-                recently_closed = await self.github_client.search_issues(
-                    query=f"is:closed label:customer-reported closed:>{(datetime.now() - timedelta(days=7)).strftime('%Y-%m-%d')}",
-                    repository=self.settings.GITHUB_REPOSITORY,
-                    per_page=50
-                )
-                all_issues.extend(recently_closed)
-                
-            else:
-                # Fallback to standard client
-                since_date = datetime.now() - timedelta(days=30)
-                all_issues = await self.github_client.get_issues_since(since_date)
+            # Get all customer-reported issues then apply SDK-specific filtering afterward
+            
+            # Get open customer-reported issues
+            open_issues = await self.github_client.search_issues(
+                query="is:issue is:open label:customer-reported"
+            )
+            all_issues.extend(open_issues)
+            
+            # Get recently closed issues (for resolution tracking)
+            recently_closed = await self.github_client.search_issues(
+                query=f"is:issue is:closed label:customer-reported closed:>{(datetime.now() - timedelta(days=7)).strftime('%Y-%m-%d')}"
+            )
+            all_issues.extend(recently_closed)
             
             # Filter for SDK-related issues using dynamic owner logic
             sdk_issues = [
@@ -465,16 +442,8 @@ class DailySLAMonitor:
     async def _has_quality_response(self, issue_number: int) -> bool:
         """Check if issue has received a quality (non-bot) response."""
         try:
-            if MCP_AVAILABLE:
-                # Get issue comments using MCP
-                comments = await self.github_client.get_issue_comments(
-                    self.settings.GITHUB_REPOSITORY.split('/')[0],
-                    self.settings.GITHUB_REPOSITORY.split('/')[1],
-                    issue_number
-                )
-            else:
-                # Fallback method
-                comments = await self.github_client.get_issue_comments(issue_number)
+            # Get issue comments
+            comments = await self.github_client.get_issue_comments(issue_number)
             
             # Check for non-bot responses from team members
             for comment in comments:

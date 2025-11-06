@@ -44,8 +44,8 @@ python demo_enhanced_monitor.py
 
 ```bash
 # Clone the repository
-git clone <repository-url>
-cd sla-agent
+git clone https://github.com/samvaity/azure-sdk-sla-agent.git
+cd azure-sdk-sla-agent
 
 # Create virtual environment
 python -m venv venv

@@ -96,7 +96,28 @@ QUESTION_DEADLINE_DAYS=30
 BUG_DEADLINE_DAYS=90
 ```
 
-#### Step 3: Test Your Setup
+#### Step 3: Configure Team Alias Mapping
+
+Copy and configure the team alias mapping file:
+
+```bash
+# Copy example file
+cp github_alias_mapping.json.example github_alias_mapping.json
+
+# Edit with your team members
+# Map GitHub usernames to email addresses for team response detection
+```
+
+Example `github_alias_mapping.json` structure:
+```json
+{
+  "github-username1": "team.member1@microsoft.com",
+  "github-username2": "team.member2@microsoft.com",
+  "team-lead": "team.lead@microsoft.com"
+}
+```
+
+#### Step 4: Test Your Setup
 
 ```bash
 # Test GitHub connection
